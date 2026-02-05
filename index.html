@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trò Chơi Ghép Thẻ - Cảm Ứng Ở Thực Vật</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    * {
+      font-family: 'Nunito', sans-serif;
+    }
+    .card {
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    }
+    .card.selected {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+    }
+    .card.matched {
+      background: linear-gradient(135deg, #f97316 0%, #ea580c 100%) !important;
+      color: white !important;
+      border-color: #c2410c !important;
+    }
+    .card.wrong {
+      animation: shake 0.5s ease-in-out;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    .timer-warning {
+      animation: pulse 1s infinite;
+    }
+    .ranking-row {
+      animation: slideIn 0.3s ease-out;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .confetti {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      pointer-events: none;
+      animation: confetti-fall 3s linear forwards;
+    }
+    @keyframes confetti-fall {
+      0% { transform: translateY(-100px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50">
+  <div id="app" class="h-full w-full overflow-auto"><!-- Start Screen -->
+   <div id="startScreen" class="min-h-full flex flex-col items-center justify-center p-4">
+    <div class="text-center max-w-2xl">
+     <div class="text-6xl mb-4">
+      🌿
+     </div>
+     <h1 id="mainTitle" class="text-3xl md:text-4xl font-extrabold text-emerald-800 mb-2">Trò Chơi Ghép Thẻ</h1>
+     <p class="text-lg text-emerald-600 mb-8">Cảm Ứng Ở Thực Vật - Sinh học 11</p>
+     <div class="bg-white rounded-2xl shadow-xl p-6 mb-6">
+      <h2 class="text-xl font-bold text-gray-800 mb-4">📝 Hướng dẫn</h2>
+      <ul class="text-left text-gray-600 space-y-2 mb-6">
+       <li>• Chọn 2 thẻ có nội dung liên quan (khái niệm - định nghĩa/ví dụ)</li>
+       <li>• Ghép đúng: <span class="text-orange-500 font-bold">+1 điểm</span>, thẻ chuyển màu cam</li>
+       <li>• Ghép sai: không tính điểm, chọn lại</li>
+       <li>• Hoàn thành nhanh nhất để xếp hạng cao!</li>
+      </ul>
+      <div class="border-t pt-4"><label class="block text-left text-gray-700 font-semibold mb-2">Nhập tên nhóm:</label> <input type="text" id="teamNameInput" placeholder="VD: Nhóm 1, Nhóm A..." class="w-full px-4 py-3 border-2 border-emerald-200 rounded-xl focus:border-emerald-500 focus:outline-none text-lg">
+      </div>
+     </div><button onclick="startGame()" class="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold text-xl px-10 py-4 rounded-2xl shadow-lg transform hover:scale-105 transition-all"> 🎮 Bắt Đầu Chơi </button>
+    </div>
+   </div><!-- Game Screen -->
+   <div id="gameScreen" class="hidden min-h-full flex flex-col p-3 md:p-4"><!-- Header -->
+    <div class="bg-white rounded-xl shadow-lg p-3 md:p-4 mb-3 flex flex-wrap items-center justify-between gap-2">
+     <div class="flex items-center gap-3"><span class="text-2xl">🌱</span>
+      <div>
+       <p class="text-xs text-gray-500">Nhóm</p>
+       <p id="currentTeam" class="font-bold text-emerald-700">Nhóm 1</p>
+      </div>
+     </div>
+     <div class="flex items-center gap-4 md:gap-6">
+      <div class="text-center">
+       <p class="text-xs text-gray-500">Điểm</p>
+       <p id="scoreDisplay" class="text-2xl font-bold text-orange-500">0</p>
+      </div>
+      <div class="text-center">
+       <p class="text-xs text-gray-500">Thời gian</p>
+       <p id="timerDisplay" class="text-2xl font-bold text-emerald-600">02:00</p>
+      </div>
+      <div class="text-center">
+       <p class="text-xs text-gray-500">Tiến độ</p>
+       <p id="progressDisplay" class="text-lg font-bold text-gray-600">0/10</p>
+      </div>
+     </div>
+    </div><!-- Cards Grid -->
+    <div id="cardsGrid" class="flex-1 grid grid-cols-4 md:grid-cols-5 gap-2 md:gap-3 auto-rows-fr"><!-- Cards will be generated here -->
+    </div>
+   </div><!-- Result Screen -->
+   <div id="resultScreen" class="hidden min-h-full flex flex-col items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl p-6 md:p-8 max-w-lg w-full text-center">
+     <div id="resultIcon" class="text-6xl mb-4">
+      🏆
+     </div>
+     <h2 id="resultTitle" class="text-2xl md:text-3xl font-extrabold text-gray-800 mb-2">Hoàn Thành!</h2>
+     <p id="resultTeam" class="text-lg text-emerald-600 mb-4">Nhóm 1</p>
+     <div class="grid grid-cols-2 gap-4 mb-6">
+      <div class="bg-orange-50 rounded-xl p-4">
+       <p class="text-3xl font-bold text-orange-500" id="finalScore">10</p>
+       <p class="text-sm text-gray-600">Điểm số</p>
+      </div>
+      <div class="bg-emerald-50 rounded-xl p-4">
+       <p class="text-3xl font-bold text-emerald-500" id="finalTime">01:30</p>
+       <p class="text-sm text-gray-600">Thời gian</p>
+      </div>
+     </div><!-- Ranking Table -->
+     <div class="bg-gray-50 rounded-xl p-4 mb-6">
+      <h3 class="font-bold text-gray-700 mb-3">🏅 Bảng Xếp Hạng</h3>
+      <div id="rankingTable" class="space-y-2 max-h-48 overflow-y-auto"><!-- Rankings will be generated here -->
+      </div>
+     </div>
+     <div class="flex gap-3"><button onclick="playAgain()" class="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold py-3 rounded-xl transition-all"> 🔄 Nhóm Tiếp Theo </button> <button onclick="resetGame()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-3 rounded-xl transition-all"> 🏠 Về Đầu </button>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    // Card pairs data - Cảm ứng ở thực vật (Sinh học 11)
+    const cardPairs = [
+      { concept: "Cảm ứng", definition: "Khả năng tiếp nhận và phản ứng với kích thích" },
+      { concept: "Hướng sáng", definition: "Cây uốn cong về phía nguồn sáng" },
+      { concept: "Hướng nước", definition: "Rễ cây mọc về phía có nước" },
+      { concept: "Hướng trọng lực", definition: "Rễ mọc xuống, thân mọc lên" },
+      { concept: "Hướng hóa", definition: "Phản ứng với các chất hóa học" },
+      { concept: "Hướng tiếp xúc", definition: "Tua cuốn quấn quanh giá thể" },
+      { concept: "Ứng động", definition: "Vận động không phụ thuộc hướng kích thích" },
+      { concept: "Cây trinh nữ", definition: "Lá cụp xuống khi chạm vào" },
+      { concept: "Auxin", definition: "Hormone gây giãn tế bào, hướng động" },
+      { concept: "Quang chu kỳ", definition: "Phản ứng với độ dài ngày đêm" }
+    ];
+
+    // Game state
+    let currentConfig = {};
+    let gameState = {
+      cards: [],
+      selectedCards: [],
+      matchedPairs: 0,
+      score: 0,
+      timer: null,
+      timeLeft: 120,
+      isPlaying: false,
+      rankings: []
+    };
+
+    const defaultConfig = {
+      game_title: "Trò Chơi Ghép Thẻ",
+      time_limit: "120"
+    };
+
+    // Initialize SDK
+    window.elementSdk.init({
+      defaultConfig,
+      onConfigChange: async (config) => {
+        currentConfig = config;
+        document.getElementById('mainTitle').textContent = config.game_title || defaultConfig.game_title;
+        gameState.timeLeft = parseInt(config.time_limit) || parseInt(defaultConfig.time_limit);
+      },
+      mapToCapabilities: (config) => ({
+        recolorables: [],
+        borderables: [],
+        fontEditable: undefined,
+        fontSizeable: undefined
+      }),
+      mapToEditPanelValues: (config) => new Map([
+        ["game_title", config.game_title || defaultConfig.game_title],
+        ["time_limit", config.time_limit || defaultConfig.time_limit]
+      ])
+    });
+
+    // Shuffle array
+    function shuffleArray(array) {
+      const newArray = [...array];
+      for (let i = newArray.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+      }
+      return newArray;
+    }
+
+    // Create cards
+    function createCards() {
+      const cards = [];
+      cardPairs.forEach((pair, index) => {
+        cards.push({ id: `concept-${index}`, text: pair.concept, pairId: index, type: 'concept' });
+        cards.push({ id: `definition-${index}`, text: pair.definition, pairId: index, type: 'definition' });
+      });
+      return shuffleArray(cards);
+    }
+
+    // Render cards
+    function renderCards() {
+      const grid = document.getElementById('cardsGrid');
+      grid.innerHTML = '';
+      
+      gameState.cards.forEach((card, index) => {
+        const cardEl = document.createElement('div');
+        cardEl.className = 'card bg-white border-2 border-emerald-200 rounded-xl p-2 md:p-3 flex items-center justify-center text-center';
+        cardEl.dataset.index = index;
+        cardEl.innerHTML = `
+          <p class="text-xs md:text-sm font-semibold text-gray-700 leading-tight">${card.text}</p>
+        `;
+        cardEl.onclick = () => selectCard(index);
+        grid.appendChild(cardEl);
+      });
+    }
+
+    // Select card
+    function selectCard(index) {
+      if (!gameState.isPlaying) return;
+      
+      const cardEl = document.querySelectorAll('.card')[index];
+      const card = gameState.cards[index];
+      
+      // Already matched or selected
+      if (cardEl.classList.contains('matched') || cardEl.classList.contains('selected')) return;
+      
+      // Select card
+      cardEl.classList.add('selected');
+      gameState.selectedCards.push({ index, card });
+      
+      // Check for pair
+      if (gameState.selectedCards.length === 2) {
+        checkMatch();
+      }
+    }
+
+    // Check match
+    function checkMatch() {
+      const [first, second] = gameState.selectedCards;
+      const firstEl = document.querySelectorAll('.card')[first.index];
+      const secondEl = document.querySelectorAll('.card')[second.index];
+      
+      if (first.card.pairId === second.card.pairId && first.card.type !== second.card.type) {
+        // Match!
+        setTimeout(() => {
+          firstEl.classList.remove('selected');
+          secondEl.classList.remove('selected');
+          firstEl.classList.add('matched');
+          secondEl.classList.add('matched');
+          
+          gameState.score++;
+          gameState.matchedPairs++;
+          updateDisplay();
+          
+          // Check win
+          if (gameState.matchedPairs === cardPairs.length) {
+            endGame(true);
+          }
+        }, 300);
+      } else {
+        // No match
+        firstEl.classList.add('wrong');
+        secondEl.classList.add('wrong');
+        
+        setTimeout(() => {
+          firstEl.classList.remove('selected', 'wrong');
+          secondEl.classList.remove('selected', 'wrong');
+        }, 500);
+      }
+      
+      gameState.selectedCards = [];
+    }
+
+    // Update display
+    function updateDisplay() {
+      document.getElementById('scoreDisplay').textContent = gameState.score;
+      document.getElementById('progressDisplay').textContent = `${gameState.matchedPairs}/${cardPairs.length}`;
+      
+      const minutes = Math.floor(gameState.timeLeft / 60);
+      const seconds = gameState.timeLeft % 60;
+      const timerEl = document.getElementById('timerDisplay');
+      timerEl.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+      
+      if (gameState.timeLeft <= 10) {
+        timerEl.classList.add('timer-warning', 'text-red-500');
+      } else {
+        timerEl.classList.remove('timer-warning', 'text-red-500');
+      }
+    }
+
+    // Start timer
+    function startTimer() {
+      gameState.timer = setInterval(() => {
+        gameState.timeLeft--;
+        updateDisplay();
+        
+        if (gameState.timeLeft <= 0) {
+          endGame(false);
+        }
+      }, 1000);
+    }
+
+    // Start game
+    function startGame() {
+      const teamName = document.getElementById('teamNameInput').value.trim() || 'Nhóm ' + (gameState.rankings.length + 1);
+      
+      gameState.cards = createCards();
+      gameState.selectedCards = [];
+      gameState.matchedPairs = 0;
+      gameState.score = 0;
+      gameState.timeLeft = parseInt(currentConfig.time_limit) || parseInt(defaultConfig.time_limit);
+      gameState.isPlaying = true;
+      gameState.currentTeam = teamName;
+      
+      document.getElementById('currentTeam').textContent = teamName;
+      document.getElementById('startScreen').classList.add('hidden');
+      document.getElementById('resultScreen').classList.add('hidden');
+      document.getElementById('gameScreen').classList.remove('hidden');
+      
+      renderCards();
+      updateDisplay();
+      startTimer();
+    }
+
+    // End game
+    function endGame(completed) {
+      clearInterval(gameState.timer);
+      gameState.isPlaying = false;
+      
+      const totalTime = (parseInt(currentConfig.time_limit) || parseInt(defaultConfig.time_limit)) - gameState.timeLeft;
+      const minutes = Math.floor(totalTime / 60);
+      const seconds = totalTime % 60;
+      const timeString = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+      
+      // Add to rankings
+      gameState.rankings.push({
+        team: gameState.currentTeam,
+        score: gameState.score,
+        time: totalTime,
+        timeString: timeString,
+        completed: completed
+      });
+      
+      // Sort rankings by score (desc) then time (asc)
+      gameState.rankings.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.time - b.time;
+      });
+      
+      // Show result
+      showResult(completed, timeString);
+    }
+
+    // Show result
+    function showResult(completed, timeString) {
+      document.getElementById('gameScreen').classList.add('hidden');
+      document.getElementById('resultScreen').classList.remove('hidden');
+      
+      document.getElementById('resultIcon').textContent = completed ? '🏆' : '⏱️';
+      document.getElementById('resultTitle').textContent = completed ? 'Hoàn Thành Xuất Sắc!' : 'Hết Thời Gian!';
+      document.getElementById('resultTeam').textContent = gameState.currentTeam;
+      document.getElementById('finalScore').textContent = gameState.score;
+      document.getElementById('finalTime').textContent = timeString;
+      
+      // Render rankings
+      const rankingTable = document.getElementById('rankingTable');
+      rankingTable.innerHTML = '';
+      
+      gameState.rankings.forEach((rank, index) => {
+        const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}.`;
+        const row = document.createElement('div');
+        row.className = 'ranking-row flex items-center justify-between bg-white rounded-lg p-2 text-sm';
+        row.style.animationDelay = `${index * 0.1}s`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="text-lg">${medal}</span>
+            <span class="font-semibold ${rank.team === gameState.currentTeam ? 'text-emerald-600' : 'text-gray-700'}">${rank.team}</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-orange-500 font-bold">${rank.score} điểm</span>
+            <span class="text-gray-500">${rank.timeString}</span>
+          </div>
+        `;
+        rankingTable.appendChild(row);
+      });
+      
+      if (completed) {
+        createConfetti();
+      }
+    }
+
+    // Create confetti
+    function createConfetti() {
+      const colors = ['#f97316', '#22c55e', '#3b82f6', '#eab308', '#ec4899'];
+      for (let i = 0; i < 50; i++) {
+        setTimeout(() => {
+          const confetti = document.createElement('div');
+          confetti.className = 'confetti';
+          confetti.style.left = Math.random() * 100 + '%';
+          confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+          confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+          document.body.appendChild(confetti);
+          setTimeout(() => confetti.remove(), 3000);
+        }, i * 50);
+      }
+    }
+
+    // Play again
+    function playAgain() {
+      document.getElementById('teamNameInput').value = '';
+      document.getElementById('resultScreen').classList.add('hidden');
+      document.getElementById('startScreen').classList.remove('hidden');
+    }
+
+    // Reset game
+    function resetGame() {
+      gameState.rankings = [];
+      document.getElementById('teamNameInput').value = '';
+      document.getElementById('resultScreen').classList.add('hidden');
+      document.getElementById('startScreen').classList.remove('hidden');
+    }
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c8f4baba4490edc',t:'MTc3MDI2MTg3NC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
